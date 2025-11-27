@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Database Manager</title>
+    <style>
+        /* General Reset */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
+        body { display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #f9f9f9; padding: 20px; }
+        
+        /* Main Container */
+        .main-container { width: 100%; max-width: 900px; border: 2px solid #000; background-color: #fff; display: flex; flex-direction: column; }
+        
+        /* Top Section */
+        .top-section { display: flex; min-height: 300px; }
+        
+        /* Left Panel */
+        .left-panel { flex: 1; padding: 30px; display: flex; flex-direction: column; justify-content: center; }
+        .input-group { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-bottom: 15px; }
+        .input-group label { font-weight: 600; color: #333; }
+        .input-group input { padding: 8px; border: 1.5px solid #000; border-radius: 6px; font-size: 14px; text-align: center; }
+        
+        /* Right Panel */
+        .right-panel { flex: 1; border-left: 2px solid #000; padding: 30px; display: flex; flex-direction: column; gap: 20px; }
+        .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        
+        button { 
+            padding: 10px; 
+            background-color: #fff; 
+            border: 1.5px solid #000; 
+            border-radius: 6px; 
+            font-weight: 600; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+        }
+        
+        button:hover:not(:disabled) { background-color: #eee; }
+        
+        /* Disabled Button Style */
+        button:disabled {
+            background-color: #e0e0e0;
+            color: #888;
+            border-color: #aaa;
+            cursor: not-allowed;
+        }
+        
+        /* Prompt Area */
+        .prompt-area { border: 1.5px solid #000; border-radius: 4px; flex-grow: 1; display: flex; justify-content: center; align-items: center; font-weight: 500; color: #333; min-height: 100px; padding: 10px; text-align: center; background-color: #fafafa; }
+        
+        /* Bottom Section */
+        .bottom-section { border-top: 2px solid #000; padding: 20px; min-height: 250px; }
+        
+        /* Table Styling */
+        .table-container { width: 100%; height: 100%; min-height: 200px; border: 1.5px solid #000; border-radius: 4px; overflow: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #ddd; }
+        th { background-color: #f2f2f2; position: sticky; top: 0; }
+        tr:hover { background-color: #f1f1f1; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <!-- Top Section -->
+        <div class="top-section">
+            <!-- Left Panel (Inputs) -->
+            <div class="left-panel">
+                <div class="input-group">
+                    <label>ID:</label>
+                    <input type="number" id="inp_id" placeholder="Integer ID">
+                </div>
+                <div class="input-group">
+                    <label>Title:</label>
+                    <input type="text" id="inp_title" placeholder="Book Title">
+                </div>
+                <div class="input-group">
+                    <label>Edition:</label>
+                    <input type="text" id="inp_edition" placeholder="Edition">
+                </div>
+                <div class="input-group">
+                    <label>Price:</label>
+                    <input type="number" step="0.01" id="inp_price" placeholder="Price">
+                </div>
+                <div class="input-group">
+                    <label>Quantity:</label>
+                    <input type="number" id="inp_quantity" placeholder="Quantity">
+                </div>
+            </div>
+
+            <!-- Right Panel (Buttons) -->
+            <div class="right-panel">
+                <div class="button-grid">
+                    <button onclick="searchBook()" id="btn_search">Search</button>
+                    <!-- Edit and Delete are disabled by default -->
+                    <button onclick="updateBook()" id="btn_edit" disabled>Edit</button>
+                    <button onclick="deleteBook()" id="btn_delete" disabled>Delete</button>
+                    <button onclick="addBook()" id="btn_add">Add</button>
+                </div>
+                <div class="prompt-area" id="prompt-msg">
+                    Welcome. Enter data and click Search to enable editing.
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section (Table) -->
+        <div class="bottom-section">
+            <div class="table-container">
+                <table id="books-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Title</th>
+                            <th>Edition</th>
+                            <th>Price</th>
+                            <th>Qty</th>
+                            <th>Total</th> <!-- NEW COLUMN HEADER -->
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Rows will be populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Helpers ---
+        function getFormData() {
+            return {
+                id: document.getElementById('inp_id').value,
+                title: document.getElementById('inp_title').value,
+                edition: document.getElementById('inp_edition').value,
+                price: document.getElementById('inp_price').value,
+                quantity: document.getElementById('inp_quantity').value
+            };
+        }
+
+        function setPrompt(msg, isError = false) {
+            const el = document.getElementById('prompt-msg');
+            el.innerText = msg;
+            el.style.color = isError ? 'red' : '#333';
+        }
+
+        function clearInputs() {
+            document.getElementById('inp_id').value = '';
+            document.getElementById('inp_title').value = '';
+            document.getElementById('inp_edition').value = '';
+            document.getElementById('inp_price').value = '';
+            document.getElementById('inp_quantity').value = '';
+        }
+
+        // Controls the "clickable" state of Edit/Delete
+        function toggleEditDelete(enable) {
+            document.getElementById('btn_edit').disabled = !enable;
+            document.getElementById('btn_delete').disabled = !enable;
+        }
+
+        // Resets UI to initial state: Clears form, Disables buttons, Reloads full list
+        function resetState(message, isError=false) {
+            clearInputs();
+            toggleEditDelete(false); // Disable Edit/Delete
+            fetchAllBooks(); // Return to full list
+            setPrompt(message, isError);
+        }
+
+        // --- API Functions ---
+
+        async function fetchAllBooks() {
+            // Using try/catch/timeout for initial fetch to prevent prompt error if Flask server isn't ready
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
+                const response = await fetch('/api/all', { signal: controller.signal });
+                clearTimeout(timeoutId);
+
+                if (!response.ok) throw new Error('Failed to fetch data');
+                
+                const data = await response.json();
+                renderTable(data);
+            } catch (error) {
+                // Ignore silent fetch errors if the server is just starting up
+                console.error("Initial fetch error:", error.message);
+                renderTable([]);
+            }
+        }
+
+        async function addBook() {
+            const data = getFormData();
+            if(!data.id || !data.title) {
+                setPrompt("ID and Title are required for Adding.", true);
+                return;
+            }
+            
+            const res = await fetch('/api/add', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            
+            // On success, reset everything
+            if(result.status === 'success') {
+                resetState(result.message);
+            } else {
+                setPrompt(result.message, true);
+            }
+        }
+
+        async function updateBook() {
+            const data = getFormData();
+            if(!data.id) return; // Should be disabled anyway
+
+            const res = await fetch('/api/update', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            
+            if(result.status === 'success') {
+                resetState(result.message);
+            } else {
+                setPrompt(result.message, true);
+            }
+        }
+
+        async function deleteBook() {
+            const id = document.getElementById('inp_id').value;
+            if(!id) return;
+
+            if(!confirm("Are you sure you want to delete ID " + id + "?")) return;
+
+            const res = await fetch('/api/delete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({id: id})
+            });
+            const result = await res.json();
+            
+            if(result.status === 'success') {
+                resetState(result.message);
+            } else {
+                setPrompt(result.message, true);
+            }
+        }
+
+        async function searchBook() {
+            const id = document.getElementById('inp_id').value;
+            const title = document.getElementById('inp_title').value;
+
+            // If empty search, reset state (showing full list)
+            if(!id && !title) {
+                resetState("Showing all records.");
+                return;
+            }
+            
+            // Do NOT clear inputs here. We want to keep the search criteria.
+            toggleEditDelete(false); // Disable buttons immediately before new results arrive
+
+            const res = await fetch('/api/search', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({id: id, title: title})
+            });
+            const result = await res.json();
+            
+            if(result.status === 'success') {
+                renderTable(result.data);
+                
+                if (result.data.length === 1) {
+                    const book = result.data[0];
+                    fillForm(book); // Auto-fill all fields
+                    toggleEditDelete(true); // Enable Edit/Delete immediately
+                    setPrompt("Found 1 record. You can now Edit or Delete.");
+                } else if (result.data.length > 1) {
+                    // Multiple results, user must select a row
+                    setPrompt(`Found ${result.data.length} records. Select one to Edit/Delete.`);
+                } else {
+                    // 0 results found: Clear inputs and prompt
+                    clearInputs();
+                    setPrompt("No records found matching your search criteria.", true);
+                }
+            } else {
+                setPrompt(result.message, true);
+                renderTable([]); 
+                clearInputs(); // Clear on API failure
+            }
+        }
+
+        function fillForm(book) {
+            document.getElementById('inp_id').value = book.id;
+            document.getElementById('inp_title').value = book.title;
+            document.getElementById('inp_edition').value = book.edition;
+            document.getElementById('inp_price').value = book.price;
+            document.getElementById('inp_quantity').value = book.quantity;
+        }
+
+        // Render Table
+        function renderTable(books) {
+            const tbody = document.querySelector('#books-table tbody');
+            tbody.innerHTML = '';
+            
+            if (books.length === 0) {
+                const tr = document.createElement('tr');
+                // Updated colspan from 5 to 6
+                tr.innerHTML = `<td colspan="6" style="text-align: center; color: #888;">No records found.</td>`;
+                tbody.appendChild(tr);
+                return;
+            }
+
+            books.forEach(book => {
+                // Calculate Total
+                const price = parseFloat(book.price) || 0;
+                const quantity = parseInt(book.quantity) || 0;
+                const total = (price * quantity).toFixed(2); // Calculate and format to 2 decimal places
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${book.id}</td>
+                    <td>${book.title}</td>
+                    <td>${book.edition || ''}</td>
+                    <td>${book.price || ''}</td>
+                    <td>${book.quantity || ''}</td>
+                    <td>$${total}</td> <!-- NEW COLUMN DATA -->
+                `;
+                // Click row to fill form and enable buttons
+                tr.onclick = () => {
+                    fillForm(book);
+                    toggleEditDelete(true); // Selection counts as finding logic
+                    setPrompt("Selected ID " + book.id + ". You can now Edit or Delete.");
+                };
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Load all data on start
+        window.onload = () => {
+            fetchAllBooks();
+            toggleEditDelete(false); // Ensure buttons are disabled on load
+        };
+
+    </script>
+
+</body>
+</html>
