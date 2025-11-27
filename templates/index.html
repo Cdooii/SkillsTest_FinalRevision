@@ -10,14 +10,14 @@
         body { display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #f9f9f9; padding: 20px; }
         
         /* Main Container */
-        .main-container { width: 100%; max-width: 900px; border: 2px solid #000; background-color: #fff; display: flex; flex-direction: column; }
+        .main-container { width: 100%; max-width: 950px; border: 2px solid #000; background-color: #fff; display: flex; flex-direction: column; }
         
         /* Top Section */
-        .top-section { display: flex; min-height: 300px; }
+        .top-section { display: flex; min-height: 340px; }
         
         /* Left Panel */
         .left-panel { flex: 1; padding: 30px; display: flex; flex-direction: column; justify-content: center; }
-        .input-group { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-bottom: 15px; }
+        .input-group { display: grid; grid-template-columns: 100px 1fr; align-items: center; margin-bottom: 10px; }
         .input-group label { font-weight: 600; color: #333; }
         .input-group input { padding: 8px; border: 1.5px solid #000; border-radius: 6px; font-size: 14px; text-align: center; }
         
@@ -46,17 +46,30 @@
         }
         
         /* Prompt Area */
-        .prompt-area { border: 1.5px solid #000; border-radius: 4px; flex-grow: 1; display: flex; justify-content: center; align-items: center; font-weight: 500; color: #333; min-height: 100px; padding: 10px; text-align: center; background-color: #fafafa; }
+        .prompt-area { border: 1.5px solid #000; border-radius: 4px; flex-grow: 1; display: flex; justify-content: center; align-items: center; font-weight: 500; color: #333; min-height: 50px; padding: 10px; text-align: center; background-color: #fafafa; }
         
         /* Bottom Section */
         .bottom-section { border-top: 2px solid #000; padding: 20px; min-height: 250px; }
         
+        /* Sorting Controls */
+        .sort-controls { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
+        .sort-controls label { font-weight: 600; }
+        .sort-controls select { padding: 8px; border: 1.5px solid #000; border-radius: 6px; }
+
         /* Table Styling */
         .table-container { width: 100%; height: 100%; min-height: 200px; border: 1.5px solid #000; border-radius: 4px; overflow: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #ddd; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ddd; }
         th { background-color: #f2f2f2; position: sticky; top: 0; }
         tr:hover { background-color: #f1f1f1; cursor: pointer; }
+
+        /* Small screen adjustments */
+        @media (max-width: 600px) {
+            .top-section { flex-direction: column; min-height: auto; }
+            .right-panel { border-left: none; border-top: 2px solid #000; }
+            .input-group { grid-template-columns: 70px 1fr; }
+            .sort-controls { flex-direction: column; align-items: stretch; }
+        }
     </style>
 </head>
 <body>
@@ -74,6 +87,16 @@
                     <label>Title:</label>
                     <input type="text" id="inp_title" placeholder="Book Title">
                 </div>
+                <!-- NEW INPUTS -->
+                <div class="input-group">
+                    <label>Author:</label>
+                    <input type="text" id="inp_author" placeholder="Author Name">
+                </div>
+                <div class="input-group">
+                    <label>Copyright:</label>
+                    <input type="number" id="inp_copyright_year" placeholder="Year (YYYY)">
+                </div>
+                <!-- END NEW INPUTS -->
                 <div class="input-group">
                     <label>Edition:</label>
                     <input type="text" id="inp_edition" placeholder="Edition">
@@ -103,18 +126,37 @@
             </div>
         </div>
 
-        <!-- Bottom Section (Table) -->
+        <!-- Bottom Section (Table & Sort) -->
         <div class="bottom-section">
+            <div class="sort-controls">
+                <label for="sort_by">Sort By:</label>
+                <select id="sort_by" onchange="fetchAndSortBooks()">
+                    <option value="id">ID</option>
+                    <option value="title">Title</option>
+                    <option value="author">Author</option>
+                    <option value="copyright_year">Copyright Year</option>
+                    <option value="price">Price</option>
+                    <option value="quantity">Quantity</option>
+                </select>
+                <select id="sort_order" onchange="fetchAndSortBooks()">
+                    <option value="ASC">Ascending</option>
+                    <option value="DESC">Descending</option>
+                </select>
+                <button onclick="fetchAndSortBooks()">Apply Sort</button>
+            </div>
+
             <div class="table-container">
                 <table id="books-table">
                     <thead>
                         <tr>
                             <th>ID</th>
                             <th>Title</th>
+                            <th>Author</th> <!-- NEW COLUMN HEADER -->
+                            <th>Copyright</th> <!-- NEW COLUMN HEADER -->
                             <th>Edition</th>
                             <th>Price</th>
                             <th>Qty</th>
-                            <th>Total</th> <!-- NEW COLUMN HEADER -->
+                            <th>Total</th> 
                         </tr>
                     </thead>
                     <tbody>
@@ -131,6 +173,8 @@
             return {
                 id: document.getElementById('inp_id').value,
                 title: document.getElementById('inp_title').value,
+                author: document.getElementById('inp_author').value, // NEW
+                copyright_year: document.getElementById('inp_copyright_year').value, // NEW
                 edition: document.getElementById('inp_edition').value,
                 price: document.getElementById('inp_price').value,
                 quantity: document.getElementById('inp_quantity').value
@@ -146,9 +190,21 @@
         function clearInputs() {
             document.getElementById('inp_id').value = '';
             document.getElementById('inp_title').value = '';
+            document.getElementById('inp_author').value = ''; // NEW
+            document.getElementById('inp_copyright_year').value = ''; // NEW
             document.getElementById('inp_edition').value = '';
             document.getElementById('inp_price').value = '';
             document.getElementById('inp_quantity').value = '';
+        }
+
+        function fillForm(book) {
+            document.getElementById('inp_id').value = book.id;
+            document.getElementById('inp_title').value = book.title;
+            document.getElementById('inp_author').value = book.author; // NEW
+            document.getElementById('inp_copyright_year').value = book.copyright_year; // NEW
+            document.getElementById('inp_edition').value = book.edition;
+            document.getElementById('inp_price').value = book.price;
+            document.getElementById('inp_quantity').value = book.quantity;
         }
 
         // Controls the "clickable" state of Edit/Delete
@@ -157,34 +213,56 @@
             document.getElementById('btn_delete').disabled = !enable;
         }
 
-        // Resets UI to initial state: Clears form, Disables buttons, Reloads full list
+        // Resets UI to initial state: Clears form, Disables buttons, Reloads full list (using current sort)
         function resetState(message, isError=false) {
             clearInputs();
             toggleEditDelete(false); // Disable Edit/Delete
-            fetchAllBooks(); // Return to full list
+            fetchAndSortBooks(); // Return to full list (using current sort settings)
             setPrompt(message, isError);
         }
 
-        // --- API Functions ---
+        // --- Core Fetch Functions ---
 
         async function fetchAllBooks() {
-            // Using try/catch/timeout for initial fetch to prevent prompt error if Flask server isn't ready
             try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
-                const response = await fetch('/api/all', { signal: controller.signal });
-                clearTimeout(timeoutId);
-
+                const response = await fetch('/api/all');
                 if (!response.ok) throw new Error('Failed to fetch data');
-                
                 const data = await response.json();
                 renderTable(data);
             } catch (error) {
-                // Ignore silent fetch errors if the server is just starting up
                 console.error("Initial fetch error:", error.message);
                 renderTable([]);
             }
         }
+        
+        async function fetchAndSortBooks() {
+            const sortBy = document.getElementById('sort_by').value;
+            const sortOrder = document.getElementById('sort_order').value;
+            
+            toggleEditDelete(false); // Disable editing controls when sort is applied
+
+            try {
+                const res = await fetch('/api/sort', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({sort_by: sortBy, sort_order: sortOrder})
+                });
+                const books = await res.json();
+                
+                if (books.status === 'error') {
+                    setPrompt(`Error sorting: ${books.message}`, true);
+                    renderTable([]);
+                } else {
+                    renderTable(books);
+                    setPrompt(`Displaying all records, sorted by ${sortBy} ${sortOrder}.`);
+                }
+            } catch(e) {
+                setPrompt(`Error communicating with server: ${e.message}`, true);
+            }
+        }
+
+
+        // --- CRUD Functions ---
 
         async function addBook() {
             const data = getFormData();
@@ -200,7 +278,6 @@
             });
             const result = await res.json();
             
-            // On success, reset everything
             if(result.status === 'success') {
                 resetState(result.message);
             } else {
@@ -210,7 +287,7 @@
 
         async function updateBook() {
             const data = getFormData();
-            if(!data.id) return; // Should be disabled anyway
+            if(!data.id) return; 
 
             const res = await fetch('/api/update', {
                 method: 'POST',
@@ -247,12 +324,12 @@
         }
 
         async function searchBook() {
-            const id = document.getElementById('inp_id').value;
-            const title = document.getElementById('inp_title').value;
-
-            // If empty search, reset state (showing full list)
-            if(!id && !title) {
-                resetState("Showing all records.");
+            const data = getFormData(); // Get all fields for search criteria
+            
+            // If empty search, reset state (showing full list with current sort)
+            if(!data.id && !data.title && !data.author) {
+                fetchAndSortBooks();
+                setPrompt("No search criteria provided. Showing full list.");
                 return;
             }
             
@@ -262,7 +339,7 @@
             const res = await fetch('/api/search', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({id: id, title: title})
+                body: JSON.stringify(data) // Send all relevant fields
             });
             const result = await res.json();
             
@@ -273,28 +350,22 @@
                     const book = result.data[0];
                     fillForm(book); // Auto-fill all fields
                     toggleEditDelete(true); // Enable Edit/Delete immediately
-                    setPrompt("Found 1 record. You can now Edit or Delete.");
+                    setPrompt("Found 1 unique record. You can now Edit or Delete.");
                 } else if (result.data.length > 1) {
                     // Multiple results, user must select a row
+                    // Clear inputs other than search criteria (ID/Title/Author)
+                    document.getElementById('inp_edition').value = '';
+                    document.getElementById('inp_price').value = '';
+                    document.getElementById('inp_quantity').value = '';
+                    document.getElementById('inp_copyright_year').value = '';
+
                     setPrompt(`Found ${result.data.length} records. Select one to Edit/Delete.`);
-                } else {
-                    // 0 results found: Clear inputs and prompt
-                    clearInputs();
-                    setPrompt("No records found matching your search criteria.", true);
                 }
             } else {
                 setPrompt(result.message, true);
                 renderTable([]); 
-                clearInputs(); // Clear on API failure
+                clearInputs(); // Clear all inputs on search failure
             }
-        }
-
-        function fillForm(book) {
-            document.getElementById('inp_id').value = book.id;
-            document.getElementById('inp_title').value = book.title;
-            document.getElementById('inp_edition').value = book.edition;
-            document.getElementById('inp_price').value = book.price;
-            document.getElementById('inp_quantity').value = book.quantity;
         }
 
         // Render Table
@@ -304,8 +375,8 @@
             
             if (books.length === 0) {
                 const tr = document.createElement('tr');
-                // Updated colspan from 5 to 6
-                tr.innerHTML = `<td colspan="6" style="text-align: center; color: #888;">No records found.</td>`;
+                // Updated colspan from 6 to 8 for the new columns
+                tr.innerHTML = `<td colspan="8" style="text-align: center; color: #888;">No records found.</td>`;
                 tbody.appendChild(tr);
                 return;
             }
@@ -320,25 +391,27 @@
                 tr.innerHTML = `
                     <td>${book.id}</td>
                     <td>${book.title}</td>
+                    <td>${book.author || ''}</td>
+                    <td>${book.copyright_year || ''}</td>
                     <td>${book.edition || ''}</td>
                     <td>${book.price || ''}</td>
                     <td>${book.quantity || ''}</td>
-                    <td>$${total}</td> <!-- NEW COLUMN DATA -->
+                    <td>$${total}</td>
                 `;
                 // Click row to fill form and enable buttons
                 tr.onclick = () => {
                     fillForm(book);
-                    toggleEditDelete(true); // Selection counts as finding logic
+                    toggleEditDelete(true); 
                     setPrompt("Selected ID " + book.id + ". You can now Edit or Delete.");
                 };
                 tbody.appendChild(tr);
             });
         }
 
-        // Load all data on start
+        // Load all data on start, using the default sort settings
         window.onload = () => {
-            fetchAllBooks();
-            toggleEditDelete(false); // Ensure buttons are disabled on load
+            fetchAndSortBooks();
+            toggleEditDelete(false); 
         };
 
     </script>
