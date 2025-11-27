@@ -8,3 +8,5 @@ Techstack
   - Python (Flask & sqlite3)
   - HTML & CSS
   - JS (html scripts)
+
+Added Sort Functions and Search by Author
